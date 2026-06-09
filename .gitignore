@@ -1,0 +1,10 @@
+node_modules/
+.claude/
+
+# Generated images/videos — keep the folder, ignore its contents
+outputs/*
+!outputs/.gitkeep
+
+# Secrets — the real key must NOT be committed to a public repo.
+# Each person creates their own .env from .env.example.
+.env

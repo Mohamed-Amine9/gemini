@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemini Studio</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>✨ Gemini Studio</h1>
+      <p class="sub">Type a prompt → get text, an image, or a video. The cost is shown before you spend.</p>
+    </header>
+
+    <!-- Mode switch -->
+    <div class="modes" id="modes">
+      <button class="mode-btn active" data-mode="ask">🗣️ Ask</button>
+      <button class="mode-btn" data-mode="image">🖼️ Image</button>
+      <button class="mode-btn" data-mode="video">🎬 Video</button>
+    </div>
+
+    <!-- Model picker -->
+    <div class="row">
+      <label for="model">Model</label>
+      <select id="model"></select>
+    </div>
+
+    <!-- Cost breakdown for the selected model -->
+    <div class="cost-table" id="costTable"></div>
+
+    <!-- Mode-specific options (aspect ratio / resolution) -->
+    <div class="row options" id="options"></div>
+
+    <!-- Prompt -->
+    <div class="row">
+      <label for="prompt">Your prompt</label>
+      <textarea id="prompt" rows="4" placeholder="Describe what you want…"></textarea>
+    </div>
+
+    <!-- Live estimate + run button -->
+    <div class="run-row">
+      <div class="estimate" id="estimate">Estimated cost: —</div>
+      <button id="run" class="run-btn">Ask</button>
+    </div>
+
+    <!-- Result -->
+    <div class="result" id="result"></div>
+  </div>
+
+  <!-- Confirm modal (shown before spending on a video) -->
+  <div class="modal-overlay" id="confirmModal" hidden>
+    <div class="modal">
+      <h3>Confirm video generation</h3>
+      <p id="confirmText"></p>
+      <div class="modal-actions">
+        <button id="confirmCancel" class="btn-secondary">Cancel</button>
+        <button id="confirmOk" class="btn-primary">Generate</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/pricing.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "gemini-studio",
+  "version": "1.0.0",
+  "description": "Local web app to generate text, images, and videos with the Google Gemini API",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@google/genai": "^2.8.0",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1"
+  }
+}
