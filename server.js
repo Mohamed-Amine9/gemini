@@ -78,10 +78,41 @@ function classifyError(err) {
   if (msg.includes('api key') || msg.includes('api_key') || msg.includes('invalid key')) {
     return { message: 'Invalid API key. Check GEMINI_API_KEY in your .env file.', code: 'INVALID_KEY', httpStatus: 401 };
   }
-  if (status === 400) {
-    return { message: 'Bad request: ' + raw, code: 'BAD_REQUEST', httpStatus: 400 };
+  if (status === 503 || msg.includes('unavailable') || msg.includes('overloaded') || msg.includes('high demand')) {
+    return { message: 'The model is busy right now (high demand on Google’s side). Wait a few seconds and try again.', code: 'BUSY', httpStatus: 503 };
   }
-  return { message: raw, code: 'SERVER', httpStatus: 500 };
+  if (status === 400) {
+    return { message: 'Bad request: ' + extractMessage(raw), code: 'BAD_REQUEST', httpStatus: 400 };
+  }
+  return { message: extractMessage(raw), code: 'SERVER', httpStatus: 500 };
+}
+
+// Pull a clean human message out of a raw error string that may be JSON.
+function extractMessage(raw) {
+  const m = ('' + raw).match(/"message"\s*:\s*"([^"]+)"/);
+  return m ? m[1] : raw;
+}
+
+// Retry transient errors (model overloaded / 503 / 500) a few times with backoff.
+function isTransient(err) {
+  const msg = ('' + (err && (err.message || err))).toLowerCase();
+  const status = err && (err.status || err.code || (err.error && err.error.code));
+  return status === 503 || status === 500 || msg.includes('unavailable') || msg.includes('overloaded') || msg.includes('high demand');
+}
+
+async function withRetry(fn, tries = 3, delayMs = 1500) {
+  let lastErr;
+  for (let i = 0; i < tries; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      if (!isTransient(err) || i === tries - 1) throw err;
+      console.warn(`[retry] transient error — attempt ${i + 1}/${tries}, backing off…`);
+      await new Promise((r) => setTimeout(r, delayMs * (i + 1)));
+    }
+  }
+  throw lastErr;
 }
 
 function fail(res, err) {
@@ -97,7 +128,7 @@ app.post('/api/ask', async (req, res) => {
     if (!prompt || !prompt.trim()) return res.status(400).json({ error: 'Prompt is empty.', code: 'BAD_REQUEST' });
     if (!ALLOWED.ask.has(model)) return res.status(400).json({ error: 'Unknown text model.', code: 'BAD_REQUEST' });
 
-    const response = await ai.models.generateContent({ model, contents: prompt });
+    const response = await withRetry(() => ai.models.generateContent({ model, contents: prompt }));
     res.json({ text: response.text });
   } catch (err) {
     fail(res, err);
@@ -112,11 +143,11 @@ app.post('/api/image', async (req, res) => {
     if (!ALLOWED.image.has(model)) return res.status(400).json({ error: 'Unknown image model.', code: 'BAD_REQUEST' });
     const ar = aspectRatio || '1:1';
 
-    const response = await ai.models.generateImages({
+    const response = await withRetry(() => ai.models.generateImages({
       model,
       prompt,
       config: { numberOfImages: 1, aspectRatio: ar },
-    });
+    }));
 
     const img = response && response.generatedImages && response.generatedImages[0] && response.generatedImages[0].image;
     if (!img || !img.imageBytes) {
@@ -141,11 +172,11 @@ const videoJobs = new Map(); // jobId -> { status, videoUrl?, error?, code?, cre
 
 async function runVideoJob(jobId, opts) {
   try {
-    let operation = await ai.models.generateVideos({
+    let operation = await withRetry(() => ai.models.generateVideos({
       model: opts.model,
       prompt: opts.prompt,
       config: { aspectRatio: opts.aspectRatio, resolution: opts.resolution, durationSeconds: '8' },
-    });
+    }));
     while (!operation.done) {
       await new Promise((r) => setTimeout(r, 10000));
       operation = await ai.operations.getVideosOperation({ operation });
